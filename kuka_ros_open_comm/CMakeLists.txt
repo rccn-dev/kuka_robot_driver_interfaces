@@ -1,16 +1,18 @@
-cmake_minimum_required(VERSION 2.8.3)
+cmake_minimum_required(VERSION 3.8)
 project(kuka_ros_open_comm)
 
-find_package(catkin REQUIRED COMPONENTS roscpp)
+find_package(ament_cmake REQUIRED)
+find_package(rclcpp REQUIRED)
 
-include_directories(include)
+add_library(${PROJECT_NAME} INTERFACE)
+target_include_directories(${PROJECT_NAME} INTERFACE
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include>)
+ament_target_dependencies(${PROJECT_NAME} INTERFACE rclcpp)
 
-# Declare catkin package
-catkin_package(
-  CATKIN_DEPENDS roscpp
-  INCLUDE_DIRS include
-  )
-
-# Install
 install(DIRECTORY include/${PROJECT_NAME}/
-  DESTINATION ${CATKIN_PACKAGE_INCLUDE_DESTINATION})
+  DESTINATION include/${PROJECT_NAME})
+
+ament_export_include_directories(include)
+ament_export_dependencies(rclcpp)
+ament_package()

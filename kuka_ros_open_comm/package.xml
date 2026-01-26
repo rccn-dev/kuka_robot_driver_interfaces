@@ -1,16 +1,17 @@
-<package format="1">
+<package format="3">
   <name>kuka_ros_open_comm</name>
-  <version>0.12.0</version>
-  <description>KUKA ROS Open Communication Library.</description>
+  <version>0.13.0</version>
+  <description>KUKA ROS Open Communication Library (ROS 2 compatible).</description>
   <maintainer email="aytackahveci93@gmail.com">Aytaç Kahveci</maintainer>
-
   <license>BSD</license>
-
 
   <author>Aytaç Kahveci</author>
 
-  <buildtool_depend>catkin</buildtool_depend>
-  <build_depend>roscpp</build_depend>
-  <run_depend>roscpp</run_depend>
-  
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>rclcpp</depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
 </package>

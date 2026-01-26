@@ -1,0 +1,114 @@
+<?xml version="1.0"?>
+<robot name="kuka_hw_axis" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="robot_ip" default="127.0.0.1"/>
+  <xacro:arg name="robot_port" default="7000"/>
+
+  <link name="base_link"/>
+  <link name="east_link_e1"/>
+  <link name="east_link_a1"/>
+  <link name="east_link_a2"/>
+  <link name="east_link_a3"/>
+  <link name="east_link_a4"/>
+  <link name="east_link_a5"/>
+  <link name="east_link_a6"/>
+
+  <joint name="east_joint_e1" type="prismatic">
+    <parent link="base_link"/>
+    <child link="east_link_e1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="-2.0" upper="2.0" effort="1000" velocity="1.0"/>
+  </joint>
+
+  <joint name="east_joint_a1" type="revolute">
+    <parent link="east_link_e1"/>
+    <child link="east_link_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-6.283" upper="6.283" effort="1000" velocity="1.0"/>
+  </joint>
+
+  <joint name="east_joint_a2" type="revolute">
+    <parent link="east_link_a1"/>
+    <child link="east_link_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-6.283" upper="6.283" effort="1000" velocity="1.0"/>
+  </joint>
+
+  <joint name="east_joint_a3" type="revolute">
+    <parent link="east_link_a2"/>
+    <child link="east_link_a3"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-6.283" upper="6.283" effort="1000" velocity="1.0"/>
+  </joint>
+
+  <joint name="east_joint_a4" type="revolute">
+    <parent link="east_link_a3"/>
+    <child link="east_link_a4"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="-6.283" upper="6.283" effort="1000" velocity="1.0"/>
+  </joint>
+
+  <joint name="east_joint_a5" type="revolute">
+    <parent link="east_link_a4"/>
+    <child link="east_link_a5"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-6.283" upper="6.283" effort="1000" velocity="1.0"/>
+  </joint>
+
+  <joint name="east_joint_a6" type="revolute">
+    <parent link="east_link_a5"/>
+    <child link="east_link_a6"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="-6.283" upper="6.283" effort="1000" velocity="1.0"/>
+  </joint>
+
+  <ros2_control name="kuka_hw_axis_system" type="system">
+    <hardware>
+      <plugin>kuka_hw_axis/KukaHardwareInterface</plugin>
+      <param name="robot_ip">$(arg robot_ip)</param>
+      <param name="robot_port">$(arg robot_port)</param>
+    </hardware>
+
+    <joint name="east_joint_e1">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="east_joint_a1">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="east_joint_a2">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="east_joint_a3">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="east_joint_a4">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="east_joint_a5">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+    <joint name="east_joint_a6">
+      <command_interface name="position"/>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+  </ros2_control>
+</robot>

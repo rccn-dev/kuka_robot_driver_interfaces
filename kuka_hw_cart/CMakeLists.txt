@@ -1,67 +1,46 @@
-cmake_minimum_required(VERSION 2.8.3)
+cmake_minimum_required(VERSION 3.8)
 project(kuka_hw_cart)
 
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++11")
+if(NOT CMAKE_CXX_STANDARD)
+  set(CMAKE_CXX_STANDARD 17)
+endif()
 
-find_package(catkin REQUIRED COMPONENTS
-  cmake_modules
-  controller_manager
-  hardware_interface
-  joint_limits_interface
-  realtime_tools
-  roscpp
-  std_msgs
-  kuka_ros_open_comm
-)
+find_package(ament_cmake REQUIRED)
+find_package(rclcpp REQUIRED)
+find_package(rclcpp_lifecycle REQUIRED)
+find_package(hardware_interface REQUIRED)
+find_package(pluginlib REQUIRED)
+find_package(kuka_ros_open_comm REQUIRED)
 
-find_package(Boost REQUIRED COMPONENTS system)
-find_package(TinyXML REQUIRED)
-
-
-catkin_package(
-  INCLUDE_DIRS
-    include
-  LIBRARIES
-    kuka_hardware_interface
-  CATKIN_DEPENDS
-    controller_manager
-    hardware_interface
-    joint_limits_interface
-    roscpp
-    std_msgs
-    kuka_ros_open_comm
-)
-
-
-include_directories(
-  include
-  ${catkin_INCLUDE_DIRS}
-  ${Boost_INCLUDE_DIRS}
-  ${TinyXML_INCLUDE_DIRS}
-)
-
-add_library(kuka_hw_interface_cart
+add_library(${PROJECT_NAME} SHARED
   src/kuka_hardware_interface_cart.cpp
 )
+target_include_directories(${PROJECT_NAME} PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:include>)
+ament_target_dependencies(${PROJECT_NAME}
+  rclcpp
+  rclcpp_lifecycle
+  hardware_interface
+  pluginlib
+  kuka_ros_open_comm)
 
-target_link_libraries(kuka_hw_interface_cart
-  ${catkin_LIBRARIES}
-  ${Boost_LIBRARIES}
-  ${TinyXML_LIBRARIES}
-)
+pluginlib_export_plugin_description_file(hardware_interface kuka_hw_cart_plugin.xml)
 
-add_executable(kuka_hw_interface_node_cart
-  src/kuka_hardware_interface_cart_main_node.cpp
-)
+install(TARGETS ${PROJECT_NAME}
+  ARCHIVE DESTINATION lib
+  LIBRARY DESTINATION lib
+  RUNTIME DESTINATION bin)
 
-target_link_libraries(kuka_hw_interface_node_cart
-  kuka_hw_interface_cart
-)
+install(DIRECTORY include/
+  DESTINATION include)
 
-install(
-  TARGETS
-    kuka_hw_interface_cart
-    kuka_hw_interface_node_cart
-  ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
-  LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
-  RUNTIME DESTINATION ${CATKIN_GLOBAL_BIN_DESTINATION})
+install(FILES kuka_hw_cart_plugin.xml
+  DESTINATION share/${PROJECT_NAME})
+
+install(DIRECTORY config launch
+  DESTINATION share/${PROJECT_NAME})
+
+ament_export_include_directories(include)
+ament_export_dependencies(rclcpp rclcpp_lifecycle hardware_interface pluginlib kuka_ros_open_comm)
+ament_package()

@@ -2,69 +2,62 @@
 #ifndef KUKA_HARDWARE_INTERFACE_H
 #define KUKA_HARDWARE_INTERFACE_H
 
-#include <vector>
+#include <memory>
 #include <string>
+#include <vector>
 
-//ROS
-#include <ros/ros.h>
+// ROS 2
+#include <rclcpp/rclcpp.hpp>
 
-//ros_control
-#include <hardware_interface/joint_command_interface.h>
-#include <hardware_interface/joint_state_interface.h>
-#include <hardware_interface/robot_hw.h>
-#include <realtime_tools/realtime_publisher.h>
-#include <controller_manager/controller_manager.h>
+// ros2_control
+#include <hardware_interface/hardware_component_interface.hpp>
+#include <hardware_interface/hardware_info.hpp>
+#include <hardware_interface/system_interface.hpp>
+#include <hardware_interface/types/hardware_interface_return_values.hpp>
+#include <hardware_interface/types/hardware_interface_type_values.hpp>
+#include <rclcpp_lifecycle/state.hpp>
+
+// KUKA CrossCommClient
 #include <kuka_ros_open_comm/KRLPos.h>
 #include <kuka_ros_open_comm/KRLE6Pos.h>
-
-//Timers
-#include <chrono>
-
-//KUKA CrossCommClient
 #include <kuka_ros_open_comm/kuka_client.h>
 
 namespace kuka_hw_interface
 {
-    class kukaHardwareInterface : public hardware_interface::RobotHW
+    class KukaHardwareInterface : public hardware_interface::SystemInterface
     {
+    public:
+        KukaHardwareInterface() = default;
+
+        hardware_interface::CallbackReturn on_init(const hardware_interface::HardwareComponentInterfaceParams &params) override;
+        std::vector<hardware_interface::StateInterface> export_state_interfaces() override;
+        std::vector<hardware_interface::CommandInterface> export_command_interfaces() override;
+        hardware_interface::return_type read(const rclcpp::Time &time, const rclcpp::Duration &period) override;
+        hardware_interface::return_type write(const rclcpp::Time &time, const rclcpp::Duration &period) override;
+        hardware_interface::CallbackReturn on_activate(const rclcpp_lifecycle::State &previous_state) override;
+        hardware_interface::CallbackReturn on_deactivate(const rclcpp_lifecycle::State &previous_state) override;
+
     private:
-        ros::NodeHandle nh_;
+        void configureFromHardwareInfo();
+        bool has_position_command_interface(const hardware_interface::ComponentInfo &joint) const;
 
-        unsigned int n_dof_ = 6;
-
+        std::size_t n_dof_{0};
         std::vector<std::string> joint_names_;
 
-        double *pos_;
-        double *vel_;
-        double *eff_;
-        double *cmd_pos_;
-        double *last_cmd_pos_;
-        double *cmd_vel_;
-        double *cmd_eff_;
+        std::vector<double> pos_;
+        std::vector<double> vel_;
+        std::vector<double> eff_;
+        std::vector<double> cmd_pos_;
+        std::vector<double> last_cmd_pos_;
 
-        hardware_interface::JointStateInterface joint_state_interface_;
-        hardware_interface::PositionJointInterface position_joint_interface_;
+        std::string host_;
+        int port_{7000};
 
-        ros::Duration control_period_;
-        double loop_hz_;
+        std::unique_ptr<kukaClient> client_;
+        std::unique_ptr<KRLPos> pos_act_;
+        std::unique_ptr<KRLPos> goal_pos_;
 
-        kukaClient* client_;
-
-        char *hostName_;
-        int port_;
-    public:
-        kukaHardwareInterface();
-
-        ~kukaHardwareInterface();
-
-        void read();
-
-        void write();
-
-        void start();
-
-        KRLPos *posAct;
-        KRLPos *myPos;
+        rclcpp::Logger logger_{rclcpp::get_logger("kuka_hw_cart")};
     };
 } // namespace kuka_hw_interface
 #endif

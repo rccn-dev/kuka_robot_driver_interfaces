@@ -1,100 +1,202 @@
 /* @author Aytaç Kahveci */
 #include <kuka_hw_cart/kuka_hardware_interface_cart.h>
 
-#include <stdexcept>
+#include <pluginlib/class_list_macros.hpp>
 
 namespace kuka_hw_interface
 {
-    kukaHardwareInterface::kukaHardwareInterface()
+    hardware_interface::CallbackReturn KukaHardwareInterface::on_init(
+        const hardware_interface::HardwareComponentInterfaceParams &params)
     {
-        pos_ = new double[6]{0, 0, 0, 0, 0, 0};
-        vel_ = new double[6]{0, 0, 0, 0, 0, 0};
-        eff_ = new double[6]{0, 0, 0, 0, 0, 0};
-        cmd_pos_ = new double[6]{0, 0, 0, 0, 0, 0};
-        last_cmd_pos_ = new double[6]{0, 0, 0, 0, 0, 0};
-        cmd_vel_ = new double[6]{0, 0, 0, 0, 0, 0};
-        cmd_eff_ = new double[6]{0, 0, 0, 0, 0, 0};
-
-        registerInterface(&joint_state_interface_);
-        registerInterface(&position_joint_interface_);
-        if(!nh_.getParam("controller_joint_names", joint_names_))
+        if (hardware_interface::SystemInterface::on_init(params) != hardware_interface::CallbackReturn::SUCCESS)
         {
-            ROS_ERROR("Couldn't find required parameter 'controller_joint_names' on the parameter server.");
-            throw std::runtime_error("Couldn't find required parameter 'controller_joint_names' on the parameter server.");
+            return hardware_interface::CallbackReturn::ERROR;
         }
 
-        for(size_t i=0; i<n_dof_; ++i)
-        {
-            joint_state_interface_.registerHandle(hardware_interface::JointStateHandle(joint_names_[i], &pos_[i], &vel_[i], &eff_[i]));
+        configureFromHardwareInfo();
 
-            position_joint_interface_.registerHandle(hardware_interface::JointHandle(joint_state_interface_.getHandle(joint_names_[i]), &cmd_pos_[i]));
+        if (n_dof_ == 0)
+        {
+            RCLCPP_ERROR(logger_, "No joints provided in hardware info");
+            return hardware_interface::CallbackReturn::ERROR;
         }
 
-        ROS_INFO_STREAM_NAMED("hardware_interface", "Loaded kuka_hardware_interface");
+        pos_.assign(n_dof_, 0.0);
+        vel_.assign(n_dof_, 0.0);
+        eff_.assign(n_dof_, 0.0);
+        cmd_pos_.assign(n_dof_, 0.0);
+        last_cmd_pos_.assign(n_dof_, 0.0);
+
+        return hardware_interface::CallbackReturn::SUCCESS;
     }
 
-    kukaHardwareInterface::~kukaHardwareInterface()
+    std::vector<hardware_interface::StateInterface> KukaHardwareInterface::export_state_interfaces()
     {
-        delete [] pos_;
-        delete [] vel_;
-        delete [] eff_;
-        delete [] cmd_pos_;
-        delete [] cmd_vel_;
-        delete [] cmd_eff_;
-        delete posAct;
-        delete myPos;
+        std::vector<hardware_interface::StateInterface> state_interfaces;
+        for (std::size_t i = 0; i < n_dof_; ++i)
+        {
+            for (const auto &state_interface : info_.joints[i].state_interfaces)
+            {
+                if (state_interface.name == hardware_interface::HW_IF_POSITION)
+                {
+                    state_interfaces.emplace_back(joint_names_[i], state_interface.name, &pos_[i]);
+                }
+                else if (state_interface.name == hardware_interface::HW_IF_VELOCITY)
+                {
+                    state_interfaces.emplace_back(joint_names_[i], state_interface.name, &vel_[i]);
+                }
+                else if (state_interface.name == hardware_interface::HW_IF_EFFORT)
+                {
+                    state_interfaces.emplace_back(joint_names_[i], state_interface.name, &eff_[i]);
+                }
+                else
+                {
+                    RCLCPP_WARN(logger_, "Unsupported state interface '%s' for joint '%s'", state_interface.name.c_str(), joint_names_[i].c_str());
+                }
+            }
+        }
+        return state_interfaces;
     }
 
-      void kukaHardwareInterface::read()
-      {
-          client_->readVariable<KRLPos>(posAct);
-          for(size_t i=0; i<n_dof_; i++)
-          {
-              pos_[i] = posAct->asArrayXToC()[i];
-          }
-      }
-
-     void kukaHardwareInterface::write()
-      {
-        bool changes_pos=false;
-      	for(std::size_t i=0; i<n_dof_; i++)
-      	{
-            if(last_cmd_pos_[i]!=cmd_pos_[i])
-      		{
-      			last_cmd_pos_[i]= cmd_pos_[i];
-      			changes_pos = true;
-      		}
-      	}
-            if(changes_pos)
-          	{
-                myPos->setXToZ({cmd_pos_[0], cmd_pos_[1], cmd_pos_[2]});
-                myPos->setAToC({cmd_pos_[3],cmd_pos_[4],cmd_pos_[5]});
-                client_->writeVariable<KRLPos>(myPos);
-          		ROS_INFO_STREAM("POSSENDED "<< 0<<": "<< cmd_pos_[0]);
-          		ROS_INFO("SEND POS!");
-          	}
-      }
-
-    void kukaHardwareInterface::start()
+    std::vector<hardware_interface::CommandInterface> KukaHardwareInterface::export_command_interfaces()
     {
-        std::string host_;
-        if(!nh_.getParam("Robot_IP",host_))
+        std::vector<hardware_interface::CommandInterface> command_interfaces;
+        for (std::size_t i = 0; i < n_dof_; ++i)
         {
-            ROS_ERROR_STREAM("Couldn't find required parameter 'Robot_IP' on the parameter server");
-            throw std::runtime_error("Couldn't find required parameter 'Robot_IP' on the parameter server");
+            for (const auto &command_interface : info_.joints[i].command_interfaces)
+            {
+                if (command_interface.name == hardware_interface::HW_IF_POSITION)
+                {
+                    command_interfaces.emplace_back(joint_names_[i], command_interface.name, &cmd_pos_[i]);
+                }
+                else
+                {
+                    RCLCPP_WARN(logger_, "Unsupported command interface '%s' for joint '%s'", command_interface.name.c_str(), joint_names_[i].c_str());
+                }
+            }
         }
-        hostName_ = new char[host_.length() + 1];
-        strcpy(hostName_,host_.c_str());
-        if(!nh_.getParam("Robot_Port",port_))
-        {
-            ROS_ERROR_STREAM("Couldn't find required parameter 'Robot_Port' on the parameter server");
-            throw std::runtime_error("Couldn't find required parameter 'Robot_Port' on the parameter server");
-        }
-        client_ = new kukaClient(hostName_,port_);
-        ROS_INFO_STREAM_NAMED("kuka_hardware_interface", "Got connection from robot");
+        return command_interfaces;
+    }
 
-        //Define variables that will be read from KUKAVARPROXY and write to KUKAVARPROXY
-        posAct = new KRLPos("$POS_ACT");
-        myPos = new KRLPos("MYPOS");
+    hardware_interface::CallbackReturn KukaHardwareInterface::on_activate(const rclcpp_lifecycle::State &)
+    {
+        client_ = std::make_unique<kukaClient>(host_, port_);
+        if (!client_->isConnected())
+        {
+            RCLCPP_WARN(logger_, "KukaVarProxy server unavailable; running in offline mode");
+        }
+
+        pos_act_ = std::make_unique<KRLPos>("$POS_ACT");
+        goal_pos_ = std::make_unique<KRLPos>("MYPOS");
+
+        return hardware_interface::CallbackReturn::SUCCESS;
+    }
+
+    hardware_interface::CallbackReturn KukaHardwareInterface::on_deactivate(const rclcpp_lifecycle::State &)
+    {
+        client_.reset();
+        pos_act_.reset();
+        goal_pos_.reset();
+        return hardware_interface::CallbackReturn::SUCCESS;
+    }
+
+    hardware_interface::return_type KukaHardwareInterface::read(const rclcpp::Time &, const rclcpp::Duration &)
+    {
+        if (!client_ || !client_->isConnected() || !pos_act_)
+        {
+            return hardware_interface::return_type::OK;
+        }
+
+        client_->readVariable<KRLPos>(pos_act_.get());
+        const auto pos_values = pos_act_->asArrayXToC();
+        for (std::size_t i = 0; i < n_dof_; i++)
+        {
+            pos_[i] = pos_values[i];
+        }
+
+        return hardware_interface::return_type::OK;
+    }
+
+    hardware_interface::return_type KukaHardwareInterface::write(const rclcpp::Time &, const rclcpp::Duration &)
+    {
+        if (!client_ || !client_->isConnected() || !goal_pos_)
+        {
+            return hardware_interface::return_type::OK;
+        }
+
+        bool changed = false;
+        for (std::size_t i = 0; i < n_dof_; i++)
+        {
+            if (last_cmd_pos_[i] != cmd_pos_[i])
+            {
+                last_cmd_pos_[i] = cmd_pos_[i];
+                changed = true;
+            }
+        }
+
+        if (!changed)
+        {
+            return hardware_interface::return_type::OK;
+        }
+
+        goal_pos_->setXToZ({cmd_pos_[0], cmd_pos_[1], cmd_pos_[2]});
+        goal_pos_->setAToC({cmd_pos_[3], cmd_pos_[4], cmd_pos_[5]});
+        client_->writeVariable<KRLPos>(goal_pos_.get());
+        return hardware_interface::return_type::OK;
+    }
+
+    void KukaHardwareInterface::configureFromHardwareInfo()
+    {
+        n_dof_ = info_.joints.size();
+        if (n_dof_ != 6)
+        {
+            RCLCPP_WARN(logger_, "Expected 6 joints (X..C) but got %zu", n_dof_);
+        }
+        joint_names_.clear();
+        joint_names_.reserve(n_dof_);
+        for (const auto &joint : info_.joints)
+        {
+            joint_names_.push_back(joint.name);
+            if (!has_position_command_interface(joint))
+            {
+                RCLCPP_WARN(logger_, "Joint '%s' does not declare a position command interface", joint.name.c_str());
+            }
+        }
+
+        const auto ip_it = info_.hardware_parameters.find("robot_ip");
+        if (ip_it != info_.hardware_parameters.end())
+        {
+            host_ = ip_it->second;
+        }
+        else
+        {
+            host_ = "127.0.0.1";
+            RCLCPP_WARN(logger_, "Missing hardware parameter 'robot_ip'; defaulting to %s", host_.c_str());
+        }
+
+        const auto port_it = info_.hardware_parameters.find("robot_port");
+        if (port_it != info_.hardware_parameters.end())
+        {
+            port_ = std::stoi(port_it->second);
+        }
+        else
+        {
+            port_ = 7000;
+            RCLCPP_WARN(logger_, "Missing hardware parameter 'robot_port'; defaulting to %d", port_);
+        }
+    }
+
+    bool KukaHardwareInterface::has_position_command_interface(const hardware_interface::ComponentInfo &joint) const
+    {
+        for (const auto &command_interface : joint.command_interfaces)
+        {
+            if (command_interface.name == hardware_interface::HW_IF_POSITION)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 }
+
+PLUGINLIB_EXPORT_CLASS(kuka_hw_interface::KukaHardwareInterface, hardware_interface::SystemInterface)

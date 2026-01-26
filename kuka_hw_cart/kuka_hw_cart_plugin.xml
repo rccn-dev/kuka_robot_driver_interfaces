@@ -1,0 +1,7 @@
+<library path="kuka_hw_cart">
+  <class name="kuka_hw_cart/KukaHardwareInterface"
+         type="kuka_hw_interface::KukaHardwareInterface"
+         base_class_type="hardware_interface::SystemInterface">
+    <description>ROS 2 hardware interface for KUKA Cartesian control via KUKAVARPROXY.</description>
+  </class>
+</library>
